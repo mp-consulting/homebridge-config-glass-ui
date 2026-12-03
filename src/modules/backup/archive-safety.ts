@@ -95,12 +95,13 @@ export function createTarRestoreFilter() {
  */
 export async function extractTarSafely(source: Readable, destDir: string): Promise<void> {
   const { filter, assertWithinBudget } = createTarRestoreFilter()
-  await pump(source, extract({
+  await extract({
+    input: source,
     cwd: destDir,
     strict: true,
     preservePaths: false,
     filter,
-  }))
+  })
   assertWithinBudget()
 }
 
