@@ -99,7 +99,7 @@
     "semver": "7.8.5",
     "systeminformation": "5.33.26",
     "tail": "2.2.6",
-    "tar": "7.5.22",
+    "tar": "8.0.2",
     "unzipper": "0.12.5"
   },
   "optionalDependencies": {
