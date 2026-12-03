@@ -1,5 +1,3 @@
-import type { TarOptionsWithAliases } from 'tar'
-
 import type { BasePlatform } from '../base-platform.js'
 import type { Logger } from '../logger.js'
 
@@ -16,6 +14,9 @@ import { extract } from 'tar'
 
 import { MIN_NODE_VERSION } from '../../core/node-version.constants.js'
 import { fetchNodeReleases, pickNodeInstall } from '../../core/node-version/node-release.js'
+
+/** The options of tar's `extract` */
+export type TarExtractOptions = Parameters<typeof extract>[0]
 
 /**
  * `hb-service update-node [version]`: install the requested Node.js version,
@@ -90,7 +91,7 @@ export async function downloadNodejs(downloadUrl: string): Promise<string> {
 /**
  * Extract the Node.js tarball
  */
-export async function extractNodejs(targetVersion: string, extractConfig: TarOptionsWithAliases) {
+export async function extractNodejs(targetVersion: string, extractConfig: TarExtractOptions) {
   const spinner = ora(`Installing Node.js ${targetVersion}`).start()
 
   try {

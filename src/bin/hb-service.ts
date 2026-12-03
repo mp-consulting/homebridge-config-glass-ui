@@ -9,10 +9,10 @@
  */
 
 import type { PathLike, WriteStream } from 'node:fs'
-import type { TarOptionsWithAliases } from 'tar'
 
 import type { BasePlatform } from './base-platform.js'
 import type { Action } from './hb-service/cli.js'
+import type { TarExtractOptions } from './hb-service/node-updater.js'
 
 import { homedir, platform } from 'node:os'
 import { dirname, resolve } from 'node:path'
@@ -350,7 +350,7 @@ export class HomebridgeServiceHelper {
   /**
    * Extract the Node.js tarball
    */
-  public async extractNodejs(targetVersion: string, extractConfig: TarOptionsWithAliases) {
+  public async extractNodejs(targetVersion: string, extractConfig: TarExtractOptions) {
     return extractNodejs(targetVersion, extractConfig)
   }
 
