@@ -89,7 +89,7 @@
     "fs-extra": "11.4.1",
     "node-cache": "5.1.2",
     "node-schedule": "2.1.2",
-    "ora": "9.4.1",
+    "ora": "10.0.0",
     "otplib": "13.6.0",
     "p-limit": "7.3.3",
     "passport": "0.7.0",
