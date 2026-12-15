@@ -1,8 +1,8 @@
 /* global NodeJS */
 import type { Subscription } from 'rxjs'
-import type { Systeminformation } from 'systeminformation'
 
 import type { HomebridgeStatusMatterUpdate } from '../../core/matter/matter.interfaces.js'
+import type { NetworkInterfaceData, OsData } from '../../core/systeminformation.types.js'
 
 import { exec } from 'node:child_process'
 import { userInfo } from 'node:os'
@@ -233,7 +233,7 @@ export class StatusService {
    */
   public async getServerUptimeInfo() {
     return {
-      time: time(),
+      time: await time(),
       processUptime: process.uptime(),
     }
   }
@@ -370,8 +370,8 @@ export class StatusService {
   /**
    * Get / Cache the default interface
    */
-  private async getDefaultInterface(): Promise<Systeminformation.NetworkInterfacesData> {
-    const cachedResult = this.statusCache.get('defaultInterface') as Systeminformation.NetworkInterfacesData
+  private async getDefaultInterface(): Promise<NetworkInterfaceData> {
+    const cachedResult = this.statusCache.get('defaultInterface') as NetworkInterfaceData
 
     if (cachedResult) {
       return cachedResult
@@ -390,8 +390,8 @@ export class StatusService {
   /**
    * Get / Cache the OS Information
    */
-  private async getOsInfo(): Promise<Systeminformation.OsData> {
-    const cachedResult = this.statusCache.get('osInfo') as Systeminformation.OsData
+  private async getOsInfo(): Promise<OsData> {
+    const cachedResult = this.statusCache.get('osInfo') as OsData
 
     if (cachedResult) {
       return cachedResult
@@ -419,7 +419,7 @@ export class StatusService {
       homebridgeRunningInPackageMode: this.configService.runningInPackageMode,
       nodeVersion: process.version,
       os: await this.getOsInfo(),
-      time: time(),
+      time: await time(),
       network: await this.getDefaultInterface() || {},
     }
   }

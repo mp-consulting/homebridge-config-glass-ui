@@ -1,4 +1,4 @@
-import type { Systeminformation } from 'systeminformation'
+import type { CpuTemperatureData } from '../../core/systeminformation.types.js'
 
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -43,8 +43,8 @@ async function list(dir: string, prefix: string): Promise<string[]> {
 export async function readLinuxCpuTemperature(
   thermalRoot = THERMAL_ROOT,
   hwmonRoot = HWMON_ROOT,
-): Promise<Systeminformation.CpuTemperatureData | null> {
-  const result: Systeminformation.CpuTemperatureData = {
+): Promise<CpuTemperatureData | null> {
+  const result: CpuTemperatureData = {
     main: null,
     cores: [],
     max: null,
