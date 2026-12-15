@@ -1,4 +1,4 @@
-import type { Systeminformation } from 'systeminformation'
+import type { CpuTemperatureData, MemData, NetworkStatsData } from '../../core/systeminformation.types.js'
 
 import { readFile } from 'node:fs/promises'
 import { cpus, loadavg, networkInterfaces as osNetworkInterfaces, platform } from 'node:os'
@@ -34,7 +34,7 @@ const INTERFACE_CACHE_SECONDS = 60
  * show them in the unit the user picked (bits or bytes, auto-scaled).
  */
 export interface NetworkUsage {
-  net: Systeminformation.NetworkStatsData
+  net: NetworkStatsData
   point: number
   received: number
   sent: number
@@ -66,7 +66,7 @@ export class SystemMetricsService {
   private readCpuLoad = createCpuLoadMeter()
   private memoryUsageHistory: number[] = []
 
-  private memoryInfo: Systeminformation.MemData
+  private memoryInfo: MemData
 
   private cpuTempSampler = new SharedSampler(() => this.getCpuTemp(), {
     intervalMs: METRIC_SAMPLE_MS,
@@ -176,7 +176,7 @@ export class SystemMetricsService {
    * blocks the event loop, so read the same sysfs files with async fs, and only
    * fall back to it for the sources the reader does not cover (vcgencmd).
    */
-  private async getCpuTempLinux(): Promise<Systeminformation.CpuTemperatureData> {
+  private async getCpuTempLinux(): Promise<CpuTemperatureData> {
     const reading = await readLinuxCpuTemperature()
     if (reading) {
       return reading

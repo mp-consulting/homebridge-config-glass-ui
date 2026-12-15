@@ -597,7 +597,8 @@ export class LinuxInstaller extends BasePlatform {
     try {
       // Try and add the user to commonly required groups if on Raspbian
       const os = await osInfo()
-      if (os.distro === 'Raspbian GNU/Linux') {
+      // systeminformation 6 reports "Raspberry Pi OS"; 5 reported "Raspbian GNU/Linux"
+      if (['Raspberry Pi OS', 'Raspbian GNU/Linux'].includes(os.distro)) {
         execSync(`usermod -a -G audio,bluetooth,dialout,gpio,video ${this.hbService.asUser} 2> /dev/null`)
         execSync(`usermod -a -G input,i2c,spi ${this.hbService.asUser} 2> /dev/null`)
       }

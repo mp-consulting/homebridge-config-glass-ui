@@ -1,7 +1,6 @@
-import type { Systeminformation } from 'systeminformation'
-
 import type { AccessoryConfig, HomebridgeConfig, PlatformConfig } from '../../core/config/config.interfaces.js'
 import type { NetworkOverviewEntry } from '../../core/matter/matter.interfaces.js'
+import type { NetworkInterfaceData } from '../../core/systeminformation.types.js'
 
 import { join } from 'node:path'
 
@@ -38,8 +37,8 @@ export class ServerNetworkService {
   /**
    * Returns a list of network adapters on the current host
    */
-  public async getSystemNetworkInterfaces(): Promise<Systeminformation.NetworkInterfacesData[]> {
-    const fromCache: Systeminformation.NetworkInterfacesData[] = this.serverServiceCache.get('network-interfaces')
+  public async getSystemNetworkInterfaces(): Promise<NetworkInterfaceData[]> {
+    const fromCache: NetworkInterfaceData[] = this.serverServiceCache.get('network-interfaces')
 
     const interfaces = fromCache || (await networkInterfaces()).filter((adapter) => {
       return !adapter.internal
