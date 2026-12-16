@@ -148,7 +148,15 @@
     "@nestjs/platform-fastify": {
       "fastify": "$fastify"
     },
+    "eslint-plugin-command": {
+      "@typescript-eslint/typescript-estree": {
+        "minimatch": "^11.0.13"
+      }
+    },
     "katex": "^0.18.2",
+    "nodemon": {
+      "minimatch": "^11.0.13"
+    },
     "tinypool": "^2.2.0"
   }
 }
