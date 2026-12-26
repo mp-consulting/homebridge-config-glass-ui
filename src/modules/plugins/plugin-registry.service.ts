@@ -52,6 +52,8 @@ export class PluginRegistryService {
   private pluginListUrl = 'https://raw.githubusercontent.com/homebridge/plugins/latest/'
   private pluginListFile = `${this.pluginListUrl}assets/plugins-v2.min.json`
   private pluginListRetryTimeout: NodeJS.Timeout
+  /** Settles once the first plugin list load has finished, whether it worked or not. */
+  private pluginListReady: Promise<void>
 
   private hiddenPlugins: string[] = []
   private hiddenScopes: string[] = []
@@ -96,7 +98,7 @@ export class PluginRegistryService {
     })
 
     // Load the verified plugins list on init, then update every 12 hours
-    this.loadPluginList().catch((err) => {
+    this.pluginListReady = this.loadPluginList().catch((err) => {
       this.logger.error('Failed to load plugin list during initialization:', err)
     })
     setInterval(this.loadPluginList.bind(this), 60000 * 60 * 12)
@@ -247,6 +249,11 @@ export class PluginRegistryService {
     if (!installed.loadedPlugins) {
       await installed.getInstalledPlugins()
     }
+
+    // The plugin list is fetched in the background at startup. A search that
+    // gets here first would otherwise run against an empty list and return
+    // hidden plugins, so it waits for that first load (which never rejects).
+    await this.pluginListReady
 
     const searchTerms = this.extractTerms(query, RE_WHITESPACE) // Separator: whitespace (spaces, tabs and new lines) characters
     const normalizedQuery = searchTerms.length > 0 ? searchTerms.join(' ') : 'homebridge'
