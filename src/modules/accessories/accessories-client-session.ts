@@ -184,8 +184,9 @@ export class AccessoriesClientSession {
     this.discoveredDuringSetup = true
   }
 
-  private readonly updateHandler = (data: ServiceType | MatterService): void => {
-    this.client.emit('accessories-data', data)
+  // The monitor lists every changed service of an update in one array
+  private readonly updateHandler = (services: ServiceType[]): void => {
+    this.client.emit('accessories-data', services)
   }
 
   // Discovery announces instances one at a time (a dozen child bridges come
