@@ -1,3 +1,4 @@
+import type { HapInstance } from '@homebridge/hap-client'
 import type { NestFastifyApplication } from '@nestjs/platform-fastify'
 import type { TestingModule } from '@nestjs/testing'
 import type { MockInstance } from 'vitest'
@@ -19,6 +20,18 @@ import { AccessoriesService } from '../../src/modules/accessories/accessories.se
 import { MatterAccessoriesService } from '../../src/modules/accessories/matter-accessories.service.js'
 import { testStoragePath } from '../storage-path.js'
 import { authorizeWsClient } from '../ws-client.js'
+
+/** A bridge as hap-client announces it with `instance-discovered` */
+const discoveredInstance: HapInstance = {
+  name: 'homebridge',
+  displayName: 'Homebridge 1A2B',
+  ipAddress: '127.0.0.1',
+  port: 51826,
+  username: '0E:11:22:33:44:55',
+  connectionFailedCount: 0,
+  services: [],
+  configurationNumber: '1',
+}
 
 describe('AccessoriesController (e2e)', () => {
   let app: NestFastifyApplication
@@ -653,17 +666,17 @@ describe('AccessoriesController (e2e)', () => {
       const reloads = vi.fn()
       client.on('accessories-reload-required', reloads)
 
-      accessoriesService.hapClient.emit('instance-discovered', {})
+      accessoriesService.hapClient.emit('instance-discovered', discoveredInstance)
       await vi.advanceTimersByTimeAsync(500)
-      accessoriesService.hapClient.emit('instance-discovered', {})
-      accessoriesService.hapClient.emit('instance-discovered', {})
+      accessoriesService.hapClient.emit('instance-discovered', discoveredInstance)
+      accessoriesService.hapClient.emit('instance-discovered', discoveredInstance)
       expect(reloads).not.toHaveBeenCalled()
 
       await vi.advanceTimersByTimeAsync(AccessoriesService.INSTANCE_RELOAD_DEBOUNCE_MS)
       expect(reloads).toHaveBeenCalledTimes(1)
 
       // a pending reload is dropped when the client leaves
-      accessoriesService.hapClient.emit('instance-discovered', {})
+      accessoriesService.hapClient.emit('instance-discovered', discoveredInstance)
       client.emit('disconnect')
       await vi.advanceTimersByTimeAsync(AccessoriesService.INSTANCE_RELOAD_DEBOUNCE_MS)
       expect(reloads).toHaveBeenCalledTimes(1)
@@ -685,7 +698,7 @@ describe('AccessoriesController (e2e)', () => {
     // An instance announced while setup runs is what makes the second load worth it
     let current: any = [{ uniqueId: 'a', serviceCharacteristics: [{ type: 'On', value: false }] }]
     hapClientMock.mockImplementation(async () => {
-      accessoriesService.hapClient.emit('instance-discovered', {})
+      accessoriesService.hapClient.emit('instance-discovered', discoveredInstance)
       return current
     })
 
