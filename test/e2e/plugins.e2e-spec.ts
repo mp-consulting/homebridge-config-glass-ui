@@ -54,6 +54,27 @@ async function settledUpdate(performUpdateSpy: { mock: { results: Array<{ value:
   return performUpdateSpy.mock.results[0].value
 }
 
+/** A stand-in for the homebridge plugin list (assets/plugins-v2.min.json) */
+const pluginList = {
+  'homebridge-config-ui-rdp': { h: 1 },
+  '@hidden-scope/': { h: 1 },
+}
+
+/** One entry of an npm registry search response */
+function npmSearchResult(name: string, description = name) {
+  return {
+    package: {
+      name,
+      version: '1.0.0',
+      date: '2026-01-01T00:00:00.000Z',
+      description,
+      keywords: ['homebridge-plugin'],
+      links: { npm: `https://www.npmjs.com/package/${name}` },
+      publisher: { username: 'someone' },
+    },
+  }
+}
+
 describe('PluginController (e2e)', () => {
   let app: NestFastifyApplication
   let httpService: HttpService
@@ -103,6 +124,13 @@ describe('PluginController (e2e)', () => {
     // create httpService instance
     httpService = new HttpService()
 
+    // The registry service fetches the homebridge plugin list from GitHub as
+    // it is constructed, without anyone waiting for it. Serve a fixed list so
+    // the tests below do not depend on that request being quick, or working.
+    const realGet = httpService.get.bind(httpService)
+    vi.spyOn(httpService, 'get').mockImplementation(((url: string, ...rest: any[]) =>
+      url.endsWith('/plugins-v2.min.json') ? of({ data: pluginList }) : (realGet as any)(url, ...rest)) as any)
+
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [PluginsModule, AuthModule],
     }).overrideProvider(HttpService).useValue(httpService).compile()
@@ -126,6 +154,9 @@ describe('PluginController (e2e)', () => {
     uiUpdate = app.get(UiUpdateService)
     homebridgeIpcService = app.get<HomebridgeIpcService>(HomebridgeIpcService)
     childBridgesService = app.get<ChildBridgesService>(ChildBridgesService)
+
+    // The fixed plugin list is in place before any test runs
+    await (registry as any).pluginListReady
 
     // Isolate plugin discovery to the test plugin path only
     ;(installed as any)._paths = [pluginsPath]
@@ -277,30 +308,86 @@ describe('PluginController (e2e)', () => {
     expect(res.json()[0].private).toBe(false)
   })
 
-  it('GET /plugins/search/:query (blacklisted - exact plugin name)', async () => {
-    const res = await app.inject({
+  describe('hidden plugins in a search', () => {
+    let getSpy: any
+
+    beforeEach(() => {
+      // npm answers every search with a visible plugin and two hidden ones,
+      // all three matching each query used below
+      getSpy = vi.spyOn(httpService, 'get').mockImplementation((() => of({
+        data: {
+          objects: [
+            npmSearchResult('homebridge-ui-visible', 'Like homebridge-config-ui-rdp and @hidden-scope/homebridge-thing'),
+            npmSearchResult('homebridge-config-ui-rdp'),
+            npmSearchResult('@hidden-scope/homebridge-thing'),
+          ],
+        },
+      })) as any)
+    })
+
+    afterEach(() => {
+      getSpy.mockRestore()
+    })
+
+    const search = (query: string) => app.inject({
       method: 'GET',
-      path: '/plugins/search/homebridge-config-ui-rdp',
+      path: `/plugins/search/${encodeURIComponent(query)}`,
       headers: {
         authorization,
       },
     })
 
-    expect(res.statusCode).toBe(200)
-    expect(res.json().filter(x => x.name === 'homebridge-config-ui-rdp')).toHaveLength(0)
-  })
+    it('GET /plugins/search/:query (blacklisted - exact plugin name)', async () => {
+      const res = await search('homebridge-config-ui-rdp')
 
-  it('GET /plugins/search/:query (blacklisted - search query)', async () => {
-    const res = await app.inject({
-      method: 'GET',
-      path: `/plugins/search/${encodeURIComponent('ui')}`,
-      headers: {
-        authorization,
-      },
+      expect(res.statusCode).toBe(200)
+      // A hidden name is not looked up as a package, it falls through to a text search
+      expect(getSpy).toHaveBeenCalledTimes(1)
+      expect(getSpy.mock.calls[0][0]).toContain('/-/v1/search?text=')
+      expect(res.json().map(x => x.name)).toEqual(['homebridge-ui-visible'])
     })
 
-    expect(res.statusCode).toBe(200)
-    expect(res.json().filter(x => x.name === 'homebridge-config-ui-rdp')).toHaveLength(0)
+    it('GET /plugins/search/:query (blacklisted - exact name in a hidden scope)', async () => {
+      const res = await search('@hidden-scope/homebridge-thing')
+
+      expect(res.statusCode).toBe(200)
+      expect(getSpy.mock.calls[0][0]).toContain('/-/v1/search?text=')
+      expect(res.json().map(x => x.name)).toEqual(['homebridge-ui-visible'])
+    })
+
+    it('GET /plugins/search/:query (blacklisted - search query)', async () => {
+      const res = await search('ui')
+
+      expect(res.statusCode).toBe(200)
+      expect(res.json().map(x => x.name)).toEqual(['homebridge-ui-visible'])
+    })
+
+    it('holds a search until the first plugin list load has finished', async () => {
+      const saved = { ready: (registry as any).pluginListReady, hidden: (registry as any).hiddenPlugins }
+      let finishLoad: () => void
+      ;(registry as any).hiddenPlugins = []
+      ;(registry as any).pluginListReady = new Promise<void>((done) => {
+        finishLoad = () => {
+          ;(registry as any).hiddenPlugins = saved.hidden
+          done()
+        }
+      })
+
+      try {
+        const pending = search('homebridge-config-ui-rdp')
+        // Long enough for the request to reach the registry service
+        await new Promise(done => setTimeout(done, 100))
+        expect(getSpy).not.toHaveBeenCalled()
+
+        finishLoad()
+        const res = await pending
+        expect(res.statusCode).toBe(200)
+        expect(res.json().map(x => x.name)).toEqual(['homebridge-ui-visible'])
+      } finally {
+        ;(registry as any).pluginListReady = saved.ready
+        ;(registry as any).hiddenPlugins = saved.hidden
+      }
+    })
   })
 
   it('GET /plugins/lookup/:pluginName (non-scoped)', async () => {
