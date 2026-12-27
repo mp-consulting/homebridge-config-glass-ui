@@ -16,7 +16,7 @@ import { Test } from '@nestjs/testing'
 import { plainToInstance } from 'class-transformer'
 import { validate } from 'class-validator'
 import { copy, readJson, remove } from 'fs-extra'
-import { of } from 'rxjs'
+import { of, throwError } from 'rxjs'
 import { gt as semverGt } from 'semver'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -72,6 +72,18 @@ function npmSearchResult(name: string, description = name) {
       links: { npm: `https://www.npmjs.com/package/${name}` },
       publisher: { username: 'someone' },
     },
+  }
+}
+
+/** A package document, as the npm registry returns it for an exact name */
+function npmPackage(name: string) {
+  return {
+    name,
+    'description': name,
+    'keywords': ['homebridge-plugin'],
+    'dist-tags': { latest: '1.0.0' },
+    'time': { modified: '2026-01-01T00:00:00.000Z' },
+    'maintainers': [{ name: 'someone' }],
   }
 }
 
@@ -242,7 +254,17 @@ describe('PluginController (e2e)', () => {
     expect(mockPlugin.publicPackage).toBe(false)
   })
 
+  /**
+   * For the rest of the test, npm answers the one request whose URL contains
+   * `urlPart` with `data` and nothing else, so a search test depends neither
+   * on the registry being reachable nor on what it holds today.
+   */
+  const npmAnswers = (urlPart: string, data: unknown) =>
+    vi.spyOn(httpService, 'get').mockImplementation(((url: string) =>
+      url.includes(urlPart) ? of({ data }) : throwError(() => new Error(`no answer stubbed for ${url}`))) as any)
+
   it('GET /plugins/search/:query (keyword)', async () => {
+    npmAnswers('/-/v1/search?text=google', { objects: [npmSearchResult('homebridge-gsh', 'Google Smart Home'), npmSearchResult('not-a-plugin', 'Google')] })
     const res = await app.inject({
       method: 'GET',
       path: '/plugins/search/google',
@@ -253,12 +275,13 @@ describe('PluginController (e2e)', () => {
 
     expect(res.statusCode).toBe(200)
     expect(res.json().length).toBeGreaterThan(0)
-    expect(res.json().find(x => x.name === 'homebridge-gsh')).toBeTruthy()
+    expect(res.json().map(x => x.name)).toEqual(['homebridge-gsh'])
     expect(res.json()[0]).toHaveProperty('lastUpdated')
     expect(res.json()[0]).toHaveProperty('private')
   })
 
   it('GET /plugins/search/:query (keyword) - #2290', async () => {
+    npmAnswers('/-/v1/search?text=alexa', { objects: [npmSearchResult('homebridge-alexa-smarthome')] })
     const res = await app.inject({
       method: 'GET',
       path: '/plugins/search/alexa',
@@ -269,12 +292,13 @@ describe('PluginController (e2e)', () => {
 
     expect(res.statusCode).toBe(200)
     expect(res.json().length).toBeGreaterThan(0)
-    expect(res.json().find(x => x.name === 'homebridge-alexa-smarthome')).toBeTruthy()
+    expect(res.json().map(x => x.name)).toEqual(['homebridge-alexa-smarthome'])
     expect(res.json()[0]).toHaveProperty('lastUpdated')
     expect(res.json()[0].private).toBe(false)
   })
 
   it('GET /plugins/search/:query (exact plugin name)', async () => {
+    npmAnswers('registry.npmjs.org/homebridge-daikin-esp8266', npmPackage('homebridge-daikin-esp8266'))
     const res = await app.inject({
       method: 'GET',
       path: '/plugins/search/homebridge-daikin-esp8266',
@@ -286,12 +310,12 @@ describe('PluginController (e2e)', () => {
     expect(res.statusCode).toBe(200)
     expect(res.json()).toHaveLength(1)
     expect(res.json().find(x => x.name === 'homebridge-daikin-esp8266')).toBeTruthy()
-    expect(res.json()[0]).toHaveProperty('lastUpdated')
-    expect(res.json()[0]).toHaveProperty('private')
+    expect(res.json()[0].lastUpdated).toBe('2026-01-01T00:00:00.000Z')
     expect(res.json()[0].private).toBe(false)
   })
 
   it('GET /plugins/search/:query (exact plugin name - @scoped)', async () => {
+    npmAnswers('registry.npmjs.org/@mp-consulting%2Fhomebridge-philips-ambilight-tv', npmPackage('@mp-consulting/homebridge-philips-ambilight-tv'))
     const res = await app.inject({
       method: 'GET',
       path: `/plugins/search/${encodeURIComponent('@mp-consulting/homebridge-philips-ambilight-tv')}`,
@@ -303,8 +327,7 @@ describe('PluginController (e2e)', () => {
     expect(res.statusCode).toBe(200)
     expect(res.json()).toHaveLength(1)
     expect(res.json().find(x => x.name === '@mp-consulting/homebridge-philips-ambilight-tv')).toBeTruthy()
-    expect(res.json()[0]).toHaveProperty('lastUpdated')
-    expect(res.json()[0]).toHaveProperty('private')
+    expect(res.json()[0].lastUpdated).toBe('2026-01-01T00:00:00.000Z')
     expect(res.json()[0].private).toBe(false)
   })
 
